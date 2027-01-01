@@ -4,7 +4,9 @@
 
 **当前是实验版。** 已在国行 SM-F7410 的 One UI 9 固件 `F7410ZCU4EZL7` 上验证虚拟屏画面传递与部分输入操作。**尚未验证实体 USB-C / HDMI 出图。** 应用会检查型号和固件，其他版本无法直接使用。
 
-[下载 0.4.1 测试版 APK](https://github.com/JJJJCG/FlipDesk/releases/tag/v0.4.1) · [使用与自检](docs/usage.md) · [构建与测试](docs/build.md)
+当前分支为 0.5.0 测试版，新增系统原生虚拟鼠标、兼容指针大小、三星设置入口和桌面缩放。新版尚未实机验证。
+
+[上一版 0.4.1](https://github.com/JJJJCG/FlipDesk/releases/tag/v0.4.1) · [使用与自检](docs/usage.md) · [构建与测试](docs/build.md)
 
 ## 使用前
 

@@ -204,7 +204,7 @@ public final class FlipBridge {
         int[] devs=(int[])imApi.getMethod("getInputDeviceIds").invoke(im);
         for(int id:devs){
             Object d=imApi.getMethod("getInputDevice",int.class).invoke(im,id);
-            if(d==null || !(Boolean)call(d,"isExternal") || (Boolean)call(d,"isVirtual")
+            if(d==null || NativeMouse.NAME.equals(call(d,"getName")) || !(Boolean)call(d,"isExternal") || (Boolean)call(d,"isVirtual")
                || ((Integer)call(d,"getSources")&0x2002)!=0x2002 || (Integer)call(d,"getAssociatedDisplayId")>=0)continue;
             String s=(String)call(d,"getDescriptor");
             if(s==null||s.isEmpty()||bound.contains(s))continue;
@@ -226,7 +226,7 @@ public final class FlipBridge {
         if(frameThread!=null)try{call(frameThread,"quitSafely");}catch(Exception ignored){}
         log("DONE");
     }
-    void run(String mode,int preset) throws Exception {
+    void run(String mode,int preset,int zoom) throws Exception {
         boolean test=mode.equals("probe"),withMouse=mode.equals("mouse");
         if(!test&&!withMouse&&!mode.equals("wired"))throw new IllegalArgumentException("mode");
         if(!unlocked()){log("LOCKED");return;}
@@ -258,7 +258,7 @@ public final class FlipBridge {
             Object m=call(dest,"getMode");
             log("DISPLAY_MODE="+call(m,"getPhysicalWidth")+"x"+call(m,"getPhysicalHeight")+" HZ="+call(m,"getRefreshRate"));
         }catch(Exception unavailable){log("DISPLAY_MODE=unknown");}
-        RenderSize size=new RenderSize(preset,w,h);
+        RenderSize size=new RenderSize(preset,w,h,zoom);
         log("REQUEST="+size.width+"x"+size.height+" DENSITY="+size.dpi);
         prepare(size);
         if(stop.get()||!unlocked()){log(stop.get()?"CANCELLED":"LOCKED");return;}

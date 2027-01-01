@@ -21,6 +21,7 @@ public final class RemoteActivity extends Activity {
     final Handler ui=new Handler(Looper.getMainLooper());
     final ExecutorService queue=Executors.newSingleThreadExecutor();
     int id,manual=-1;
+    float motionGain=1,scrollGain=1;
     boolean typing,preview,busy,visible;
     volatile int epoch;
     long warned;
@@ -189,6 +190,11 @@ public final class RemoteActivity extends Activity {
     }
     @Override protected void onResume(){
         super.onResume();visible=true;ui.removeCallbacks(watch);watch.run();
+        SharedPreferences prefs=DeskPreferences.prefs(this);
+        motionGain=PointerTuning.speed(prefs.getInt("speed",85))/100f;
+        scrollGain=prefs.getBoolean("natural",true)?1f:-1f;
+        touch.gestures.acceleration(prefs.getBoolean("accelerate",false));
+        if(!preview&&!isFinishing())command(OPEN,0,0,PointerTuning.mode(prefs.getInt("pointer",0)),null);
     }
     @Override protected void onPause(){
         visible=false;ui.removeCallbacks(watch);epoch++;busy=false;send.setEnabled(true);touch.abort();
@@ -205,13 +211,19 @@ public final class RemoteActivity extends Activity {
             int res;
             try{res=Link.service.control(id,op,x,y,code,op==PASTE?null:value);}catch(Throwable e){res=-1;}
             final int outcome=res;
-            if(res<1||op==TYPE||op==PASTE)ui.post(()->{
+            if(res<1||op==TYPE||op==PASTE||op==OPEN||res==FALLBACK)ui.post(()->{
                 if(isDestroyed())return;
                 if(op==TYPE||op==PASTE){
                     busy=false;send.setEnabled(true);
                     if(outcome==1&&value!=null&&value.contentEquals(editor.getText()))editor.setText("");
                 }
-                if(!visible)return;
+                if(!visible||version!=epoch)return;
+                if(outcome==FALLBACK||op==OPEN){
+                    boolean nativeReady=outcome==NATIVE_OK;
+                    notice.setText(nativeReady?"系统原生鼠标":"兼容指针");
+                    if(outcome==FALLBACK)toast("原生鼠标不可用，已切换到兼容指针");
+                    if(op==OPEN&&outcome<0)toast("系统鼠标启动失败，将使用兼容指针");
+                }
                 if(outcome==0){finish();return;}
                 if(outcome<0&&SystemClock.uptimeMillis()-warned>2400){
                     warned=SystemClock.uptimeMillis();
@@ -338,10 +350,10 @@ public final class RemoteActivity extends Activity {
         }
         @Override public void motion(float dx,float dy){
             moves++;
-            command(MOVE,dx,dy,0,null);
+            command(MOVE,dx*motionGain,dy*motionGain,0,null);
         }
         @Override public void scroll(float horizontal,float vertical){
-            scrolls++;command(SCROLL,horizontal,vertical,0,null);
+            scrolls++;command(SCROLL,horizontal*scrollGain,vertical*scrollGain,0,null);
             if(!tip.equals("滚动")||until<SystemClock.uptimeMillis()+300)caption("滚动");
             invalidate();
         }

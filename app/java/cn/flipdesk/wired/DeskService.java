@@ -26,7 +26,7 @@ public final class DeskService extends IDesk.Stub {
         return (worker == null ? "0" : "1")+" "+kind+" "+started+"\n"+history.toString();
     }
 
-    @Override public synchronized boolean start(int mode, int preset, IBinder owner) throws RemoteException {
+    @Override public synchronized boolean start(int mode, int preset, int zoom, IBinder owner) throws RemoteException {
         if (owner == null || worker != null || exiting || mode < 1 || mode > 3 || !RenderSize.valid(preset)) return false;
         AtomicBoolean token = new AtomicBoolean();
         IBinder.DeathRecipient onDeath = () -> token.set(true);
@@ -42,7 +42,7 @@ public final class DeskService extends IDesk.Stub {
             try {
                 bridge=new FlipBridge(token,this::event);
                 current=bridge;
-                if (!token.get()) bridge.run(mode==3?"probe":mode==2?"mouse":"wired",preset);
+                if (!token.get()) bridge.run(mode==3?"probe":mode==2?"mouse":"wired",preset,zoom);
             } catch (Throwable t) {
                 Throwable err=FlipBridge.cause(t);
                 String msg=String.valueOf(err.getMessage());

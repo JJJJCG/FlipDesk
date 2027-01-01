@@ -11,6 +11,9 @@ final class RenderSize {
     static int probeHeight(int id){return probeWidth(id)*9/16;}
 
     RenderSize(int id,int w,int h){
+        this(id,w,h,100);
+    }
+    RenderSize(int id,int w,int h,int zoom){
         if(!valid(id) || w<800 || h<480 || w<h || w>8192 || h>4320)
             throw new IllegalArgumentException("unsupported monitor geometry");
         // Keep the external aspect ratio. Fixed modes also allow supersampling.
@@ -20,6 +23,6 @@ final class RenderSize {
         width=(int)Math.round(w*factor);
         height=(int)Math.round(h*factor);
         // Maintain approximately the same physical UI size as the FHD desktop.
-        dpi=Math.max(160,Math.round(160f*height/1080f));
+        dpi=PointerTuning.density(Math.max(160,Math.round(160f*height/1080f)),zoom);
     }
 }

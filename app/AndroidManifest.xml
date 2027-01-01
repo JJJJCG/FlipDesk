@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="cn.flipdesk.wired" android:versionName="0.4.1" android:versionCode="5">
+    package="cn.flipdesk.wired" android:versionName="0.5.0" android:versionCode="6">
     <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23"/>
     <queries><package android:name="moe.shizuku.privileged.api"/></queries>
@@ -12,6 +12,7 @@
             android:authorities="cn.flipdesk.wired.shizuku" android:enabled="true"
             android:exported="true" android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
+        <activity android:name=".DeskPreferences" android:exported="false"/>
         <activity android:name=".InputProbe" android:exported="false" android:excludeFromRecents="true"
             android:taskAffinity="cn.flipdesk.wired.test" android:resizeableActivity="true"/>
         <activity android:name=".RemoteActivity" android:exported="false" android:screenOrientation="fullSensor"

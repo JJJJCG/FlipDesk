@@ -97,7 +97,10 @@ public final class MainActivity extends Activity {
         LinearLayout header=group(true);
         flex(header,label("折屏桌面",25,WHITE,true));
         badge=label("正在检查",12,MINT,true);pad(badge,11,7);badge.setBackground(rounded(0xff203438,15));
-        add(header,badge,-2,-2,0);add(page,header,-1,-2,0);
+        add(header,badge,-2,-2,0);
+        TextView prefs=button("设置",0xff23354b,BLUE,v->startActivity(new Intent(this,DeskPreferences.class)));
+        prefs.setMinHeight(dp(44));pad(prefs,12,8);prefs.setTextSize(14);prefs.setContentDescription("桌面设置和 Samsung DeX 设置");
+        add(header,new View(this),8,1,0);add(header,prefs,-2,-2,0);add(page,header,-1,-2,0);
         LinearLayout panel=group(false);pad(panel,16,16);
         GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff202e45,0xff192434,0xff192332});
         g.setCornerRadius(dp(26));panel.setBackground(g);add(page,panel,-1,-2,19);
@@ -143,7 +146,7 @@ public final class MainActivity extends Activity {
         LinearLayout links=group(true);
         record=button("本次记录",INK,BLUE,v->showRecord());flex(links,record);
         help=button("使用帮助",INK,BLUE,v->showHelp());flex(links,help);add(page,links,-1,-2,8);
-        TextView foot=label("Z Flip6    ·    One UI 9    ·    0.4.1 测试版",12,0xff899cb5,false);
+        TextView foot=label("Z Flip6    ·    One UI 9    ·    0.5.0 测试版",12,0xff899cb5,false);
         foot.setGravity(Gravity.CENTER);add(page,foot,-1,-2,6);
         setContentView(root);
         Shizuku.addRequestPermissionResultListener(permission);
@@ -170,6 +173,9 @@ public final class MainActivity extends Activity {
     }
     void showRecord(){
         String s=raw.contains("START ")?raw.substring(raw.indexOf("START ")):last;
+        if(s.contains("NATIVE_PROBE=bound"))s="原生鼠标绑定成功，指针显示仍需外屏确认。\n\n"+s;
+        else if(s.contains("NATIVE_PROBE=unavailable"))s="原生鼠标绑定未通过。建议在设置里选择兼容小号。\n\n"+s;
+        else if(s.contains("POINTER="))s=("native".equals(field("POINTER="))?"当前记录使用系统原生鼠标。":"当前记录使用兼容指针。")+"\n\n"+s;
         if(probeMode&&inputProbe!=null&&inputProbe.id==desktopId())
             s+="\n输入测试    "+(inputProbe.seen==31 && inputProbe.result==1?"测试窗口收到按下、移动、抬起、滚动和按键":"未完整确认")+"\n";
         modal("本次记录",s.isEmpty()?"还没有测试记录。\n记录仅保存在运行内存中，不包含屏幕图像。":s+"\nLAYER_SUBMITTED 代表已提交图层。实体显示器是否显示桌面，以实际画面为准。");
@@ -196,7 +202,7 @@ public final class MainActivity extends Activity {
     }
     void start(int mode){
         try {
-            if(!active && Link.service!=null && !Link.service.start(mode,preset,Link.owner))
+            if(!active && Link.service!=null && !Link.service.start(mode,preset,DeskPreferences.zoom(this),Link.owner))
                 Toast.makeText(this,"上一次操作仍在运行",Toast.LENGTH_SHORT).show();
         }catch(Throwable e){ Link.disconnected();Link.error=e.getClass().getSimpleName(); }
         refresh();

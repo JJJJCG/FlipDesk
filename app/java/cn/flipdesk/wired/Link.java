@@ -34,7 +34,7 @@ final class Link {
             pending=SystemClock.elapsedRealtime();
             Shizuku.UserServiceArgs args=new Shizuku.UserServiceArgs(
                 new ComponentName(c.getApplicationContext(),DeskService.class))
-                .daemon(false).processNameSuffix("display").debuggable(false).version(4);
+                .daemon(false).processNameSuffix("display").debuggable(false).version(6);
             Shizuku.bindUserService(args,remote);
         }catch(Throwable e){pending=0;error=e.getClass().getSimpleName();}
     }

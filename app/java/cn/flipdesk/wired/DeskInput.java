@@ -8,7 +8,8 @@ import static cn.flipdesk.wired.FlipBridge.*;
 
 /** Pointer and limited text controls bound exclusively to a live desktop lease. */
 final class DeskInput {
-    static final int MOVE=1,CLICK=2,RIGHT=3,SCROLL=4,DRAG=5,UP=6,KEY=7,TYPE=8,PASTE=9,CHECK=10,HIDE=11;
+    static final int MOVE=1,CLICK=2,RIGHT=3,SCROLL=4,DRAG=5,UP=6,KEY=7,TYPE=8,PASTE=9,CHECK=10,HIDE=11,OPEN=12;
+    static final int NATIVE_OK=2, COMPAT_OK=3, FALLBACK=4;
     final int id,w,h,stack,outW,outH,onlyUid;
     final FlipBridge b;
     final Object mgr;
@@ -20,6 +21,9 @@ final class DeskInput {
     long down;
     Object cursor;
     Surface brush;
+    final PointerArt art=new PointerArt();
+    NativeMouse nativeMouse;
+    int style=PointerTuning.NORMAL;
     boolean cursorUnavailable;
     DeskInput(FlipBridge bridge,int id,int width,int height,int stack,int ow,int oh,int uid) throws Exception{
         b=bridge;this.id=id;w=width;h=height;this.stack=stack;outW=ow;outH=oh;onlyUid=uid;
@@ -43,29 +47,23 @@ final class DeskInput {
             if(cursor==null){
                 Object cb=c(b.sc.getName()+"$Builder").getConstructor().newInstance();
                 call(cb,"setName",String.class,"Flip6Bridge-Pointer");
-                call(cb,"setBufferSize",int.class,64,int.class,64);
+                call(cb,"setBufferSize",int.class,PointerArt.BUFFER,int.class,PointerArt.BUFFER);
                 call(cb,"setHidden",boolean.class,true);
                 cursor=call(cb,"build");
                 brush=(Surface)b.surface.getConstructor(b.sc).newInstance(cursor);
                 Canvas g=brush.lockCanvas(null);
                 try {
-                    g.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR);
-                    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-                    Path a=new Path();a.moveTo(3,3);a.lineTo(4,46);a.lineTo(15,35);a.lineTo(24,55);
-                    a.lineTo(33,51);a.lineTo(24,31);a.lineTo(40,30);a.close();
-                    p.setColor(0xff0a1622);p.setStrokeWidth(4f);p.setStrokeJoin(Paint.Join.ROUND);
-                    p.setStyle(Paint.Style.STROKE);g.drawPath(a,p);p.setStyle(Paint.Style.FILL);
-                    p.setColor(0xffe8fff8);g.drawPath(a,p);
+                    b.log("POINTER_ART="+art.draw(g));
                 }finally{brush.unlockCanvasAndPost(g);}
             }
             Object t=b.tx.getConstructor().newInstance();
             try{
                 if(visible){
-                    float s=Math.max(.45f,outH/1620f);
+                    float s=(float)PointerTuning.size(style,outH)/art.contentHeight;
                     call(t,"setLayerStack",b.sc,cursor,int.class,stack);
                     call(t,"setLayer",b.sc,cursor,int.class,1000010);
                     call(t,"setScale",b.sc,cursor,float.class,s,float.class,s);
-                    call(t,"setPosition",b.sc,cursor,float.class,px*outW/w-3*s,float.class,py*outH/h-3*s);
+                    call(t,"setPosition",b.sc,cursor,float.class,px*outW/w-art.hotX*s,float.class,py*outH/h-art.hotY*s);
                 }
                 call(t,visible?"show":"hide",b.sc,cursor);call(t,"apply");
             }finally{call(t,"close");}
@@ -130,10 +128,53 @@ final class DeskInput {
             return false;
         }
     }
+    private void detachNative(){
+        if(nativeMouse!=null){nativeMouse.close();nativeMouse=null;}
+    }
+    private int configure(int request){
+        close();cursorUnavailable=false;
+        style=PointerTuning.mode(request);
+        if(style==PointerTuning.AUTO){
+            try{
+                nativeMouse=new NativeMouse(mgr,id);
+                b.log("POINTER=native");return NATIVE_OK;
+            }catch(Throwable t){
+                b.log("NATIVE_UNAVAILABLE "+cause(t).getClass().getSimpleName());
+                style=PointerTuning.NORMAL;
+            }
+        }
+        b.log("POINTER=compat HEIGHT="+PointerTuning.size(style,outH));
+        return request==PointerTuning.AUTO?FALLBACK:COMPAT_OK;
+    }
+    private int nativeCommand(int op,float x,float y){
+        try{
+            switch(op){
+                case MOVE:nativeMouse.move(x*w*.55f,y*h*.55f);break;
+                case CLICK:case RIGHT:nativeMouse.click(op==CLICK?1:2);break;
+                case DRAG:nativeMouse.down(1);break;
+                case UP:nativeMouse.up();break;
+                case SCROLL:nativeMouse.scroll(Math.max(-8,Math.min(8,x)),Math.max(-8,Math.min(8,y)));break;
+            }
+            return 1;
+        }catch(Throwable e){
+            // Never replay a failed click on a different target.
+            detachNative();style=PointerTuning.NORMAL;b.log("POINTER=compat AFTER_NATIVE_ERROR");
+            return FALLBACK;
+        }
+    }
     int command(int op,float x,float y,int code,String text)throws Exception{
         if(!Float.isFinite(x)||!Float.isFinite(y))return 0;
-        if(onlyUid>=0)return op==CHECK&&check(x,y)?1:-1;
+        if(onlyUid>=0){
+            if(op!=CHECK)return -1;
+            boolean result=check(x,y);
+            // The native capability check binds and closes a mouse without sending any events.
+            try(NativeMouse probe=new NativeMouse(mgr,id)){b.log("NATIVE_PROBE=bound");}
+            catch(Throwable e){b.log("NATIVE_PROBE=unavailable "+cause(e).getClass().getSimpleName());}
+            return result?1:-1;
+        }
+        if(op==OPEN)return configure(code);
         if(op>=MOVE&&op<=UP){
+            if(nativeMouse!=null)return nativeCommand(op,x,y);
             if(op==MOVE){
                 px=Math.min(w-1,Math.max(0,px+x*w));
                 py=Math.min(h-1,Math.max(0,py+y*h));
@@ -148,7 +189,7 @@ final class DeskInput {
             }
             return cursorUnavailable?-2:1;
         }
-        if(op==HIDE){up();pointer(false);return 1;}
+        if(op==HIDE){close();return 1;}
         if(op==KEY&&(code==KeyEvent.KEYCODE_DEL||code==KeyEvent.KEYCODE_ENTER||code==KeyEvent.KEYCODE_TAB
             ||code==KeyEvent.KEYCODE_DPAD_LEFT||code==KeyEvent.KEYCODE_DPAD_RIGHT||code==KeyEvent.KEYCODE_ESCAPE)){
             key(code,0);return 1;
@@ -164,5 +205,5 @@ final class DeskInput {
         }
         return 0;
     }
-    void close(){try{up();}catch(Exception ignored){}pointer(false);releaseCursor();}
+    void close(){detachNative();try{up();}catch(Exception ignored){}pointer(false);releaseCursor();}
 }

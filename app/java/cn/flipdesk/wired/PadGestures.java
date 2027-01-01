@@ -15,6 +15,8 @@ final class PadGestures {
     private float x0,y0,x,y,prevX,prevY,v,wx,wy,velocityX,velocityY;
     private long start,last,lastTap=-1000,lastWheel;
     private int axis;
+    private boolean accelerate=true;
+    void acceleration(boolean enabled){accelerate=enabled;}
     PadGestures(Sink sink,int doubleTimeout){this.sink=sink;this.doubleTimeout=doubleTimeout;}
     boolean dragging(){return held||drag;}
     boolean twoFingers(){return pair;}
@@ -52,7 +54,7 @@ final class PadGestures {
         travelled=true;
         float speed=(float)Math.hypot(dx,dy)/Math.max(4,t-last);
         v=.60f*v+.40f*Math.min(3f,speed);
-        float gain=.44f+1.65f*Math.min(1f,v/1.3f);
+        float gain=accelerate?.44f+1.65f*Math.min(1f,v/1.3f):1f;
         if(dx!=0||dy!=0)sink.motion(dx*gain/410f,dy*gain/230.625f);
         x=px;y=py;last=t;
     }
